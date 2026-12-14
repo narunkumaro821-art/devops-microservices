@@ -32,3 +32,9 @@ jobs:
 
       - name: Run Go vet
         run: go vet ./...
+
+      - name: Build Hello Docker image
+        run: docker build -f docker/hello.Dockerfile -t hello-service:ci .
+
+      - name: Build Reverse Docker image
+        run: docker build -f docker/reverse.Dockerfile -t reverse-service:ci .
