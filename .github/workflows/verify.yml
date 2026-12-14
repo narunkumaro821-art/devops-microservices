@@ -9,49 +9,84 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+  packages: write
+
 jobs:
   test:
     name: Test Go Application
     runs-on: ubuntu-latest
 
     steps:
+      # 1. Checkout source code
       - name: Checkout source code
         uses: actions/checkout@v4
 
+      # 2. Setup Go
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
 
+      # 3. Download dependencies
       - name: Download dependencies
         run: go mod download
 
+      # 4. Run Go tests
       - name: Run Go tests
         run: go test -v ./...
 
+      # 5. Run Go vet
       - name: Run Go vet
         run: go vet ./...
 
+      # 6. Build Hello Docker image
       - name: Build Hello Docker image
         run: docker build -f docker/hello.Dockerfile -t hello-service:ci .
 
+      # 7. Build Reverse Docker image
       - name: Build Reverse Docker image
         run: docker build -f docker/reverse.Dockerfile -t reverse-service:ci .
 
+      # 8. Login to GHCR (push events only)
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push'
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      # 9. Tag Docker images
+      - name: Tag Docker images
+        if: github.event_name == 'push'
+        run: |
+          docker tag hello-service:ci ghcr.io/${{ github.repository_owner }}/hello-service:latest
+          docker tag reverse-service:ci ghcr.io/${{ github.repository_owner }}/reverse-service:latest
+
+      # 10. Push Docker images to GHCR
+      - name: Push Docker images to GHCR
+        if: github.event_name == 'push'
+        run: |
+          docker push ghcr.io/${{ github.repository_owner }}/hello-service:latest
+          docker push ghcr.io/${{ github.repository_owner }}/reverse-service:latest
+
+      # 11. Setup Helm
       - name: Set up Helm
         uses: azure/setup-helm@v4
         with:
           version: v4.3.3
 
+      # 12. Lint PKI chart
       - name: Lint PKI Helm chart
         run: helm lint ./charts/pki
 
+      # 13. Lint Apps chart
       - name: Lint Apps Helm chart
         run: helm lint ./charts/apps
 
+      # 14. Render PKI templates
       - name: Render PKI Helm templates
         run: helm template pki ./charts/pki --namespace microservices
 
+      # 15. Render Apps templates
       - name: Render Apps Helm templates
         run: helm template apps ./charts/apps --namespace microservices
