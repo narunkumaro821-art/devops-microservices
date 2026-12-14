@@ -1,0 +1,7 @@
+
+ca:
+  secretName: microservices-dev-ca
+  commonName: microservices-dev-ca
+  organization: devops-microservices
+  duration: 87600h
+  renewBefore: 720h

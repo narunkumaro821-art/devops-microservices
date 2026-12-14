@@ -1,0 +1,7 @@
+
+apiVersion: v2
+name: pki
+description: Private CA bootstrap for microservices
+type: application
+version: 0.1.0
+appVersion: "1.0"

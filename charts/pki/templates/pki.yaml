@@ -1,0 +1,41 @@
+
+# 1. Self-signed issuer to create our root CA
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: selfsigned-issuer
+  namespace: microservices
+spec:
+  selfSigned: {}
+
+---
+# 2. Root CA certificate
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: microservices-root-ca
+  namespace: microservices
+spec:
+  isCA: true
+  commonName: {{ .Values.ca.commonName | quote }}
+  duration: {{ .Values.ca.duration | quote }}
+  renewBefore: {{ .Values.ca.renewBefore | quote }}
+  secretName: {{ .Values.ca.secretName }}
+  privateKey:
+    algorithm: RSA
+    size: 2048
+  issuerRef:
+    name: selfsigned-issuer
+    kind: Issuer
+    group: cert-manager.io
+
+---
+# 3. CA issuer for application certificates
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: microservices-ca-issuer
+  namespace: microservices
+spec:
+  ca:
+    secretName: {{ .Values.ca.secretName }}

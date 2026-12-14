@@ -1,0 +1,38 @@
+
+namespace: microservices
+
+hello:
+  name: hello
+  replicas: 2
+  image: microservices-challenge-registry:5000/hello-service:phase6-dynamic
+  imagePullPolicy: IfNotPresent
+  containerPort: 8443
+  servicePort: 443
+  tlsSecretName: hello-tls
+  resources:
+    requests:
+      cpu: 25m
+      memory: 32Mi
+    limits:
+      cpu: 250m
+      memory: 64Mi
+
+reverse:
+  name: reverse
+  replicas: 2
+  image: microservices-challenge-registry:5000/reverse-service:phase6-dynamic
+  imagePullPolicy: IfNotPresent
+  containerPort: 8417
+  servicePort: 443
+  tlsSecretName: reverse-tls
+  resources:
+    requests:
+      cpu: 25m
+      memory: 32Mi
+    limits:
+      cpu: 250m
+      memory: 64Mi
+
+ca:
+  issuerName: microservices-ca-issuer
+  rootSecretName: microservices-dev-ca

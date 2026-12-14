@@ -1,0 +1,39 @@
+
+# Generated artifacts
+.artifacts/
+
+# Go binaries
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test outputs
+coverage.out
+*.test
+
+# Environment files
+.env
+.env.*
+
+# IDE settings
+.vscode/
+.idea/
+
+# Temporary files
+*.log
+*.tmp
+
+# Private keys and credentials
+*.key
+*.p12
+*.pfx
+*.pem
+
+# Kubernetes local configuration
+.kube/
+kubeconfig
+kubeconfig-*
+
+# Local certificates generated for testing
+root-ca.crt

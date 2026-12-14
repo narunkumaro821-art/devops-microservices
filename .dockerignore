@@ -1,0 +1,15 @@
+
+.git
+.github
+.artifacts
+.idea
+.vscode
+*.log
+*.exe
+*.test
+coverage.out
+tests/
+charts/
+answer.md
+validation.md
+README.md

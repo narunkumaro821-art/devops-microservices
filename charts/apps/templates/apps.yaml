@@ -1,0 +1,271 @@
+
+{{- $ns := .Values.namespace }}
+
+# 1. Hello TLS Certificate
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: hello-tls
+  namespace: {{ $ns }}
+spec:
+  secretName: {{ .Values.hello.tlsSecretName }}
+  duration: 2160h
+  renewBefore: 360h
+  dnsNames:
+    - hello
+    - hello.{{ $ns }}
+    - hello.{{ $ns }}.svc
+    - hello.{{ $ns }}.svc.cluster.local
+  issuerRef:
+    name: {{ .Values.ca.issuerName }}
+    kind: Issuer
+    group: cert-manager.io
+
+---
+# 2. Reverse TLS Certificate
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: reverse-tls
+  namespace: {{ $ns }}
+spec:
+  secretName: {{ .Values.reverse.tlsSecretName }}
+  duration: 2160h
+  renewBefore: 360h
+  dnsNames:
+    - reverse
+    - reverse.{{ $ns }}
+    - reverse.{{ $ns }}.svc
+    - reverse.{{ $ns }}.svc.cluster.local
+  issuerRef:
+    name: {{ .Values.ca.issuerName }}
+    kind: Issuer
+    group: cert-manager.io
+
+---
+# 3. Public CA Certificate ConfigMap
+{{- $rootCA := lookup "v1" "Secret" $ns .Values.ca.rootSecretName }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: microservices-ca-trust
+  namespace: {{ $ns }}
+data:
+  ca.crt: |
+    {{- if $rootCA }}
+    {{ index $rootCA.data "ca.crt" | b64dec | nindent 4 }}
+    {{- else }}
+    PLACEHOLDER
+    {{- end }}
+
+---
+# 4. Hello Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.hello.name }}
+  namespace: {{ $ns }}
+spec:
+  replicas: {{ .Values.hello.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Values.hello.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.hello.name }}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 20
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: hello
+          image: {{ .Values.hello.image }}
+          imagePullPolicy: {{ .Values.hello.imagePullPolicy }}
+          ports:
+            - name: https
+              containerPort: {{ .Values.hello.containerPort }}
+              protocol: TCP
+          env:
+            - name: MESSAGE
+              value: "Hello world"
+          resources:
+            {{- toYaml .Values.hello.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: hello-tls
+              mountPath: /tls
+              readOnly: true
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: https
+              scheme: HTTPS
+            periodSeconds: 5
+            failureThreshold: 12
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: https
+              scheme: HTTPS
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: https
+              scheme: HTTPS
+            periodSeconds: 10
+      volumes:
+        - name: hello-tls
+          secret:
+            secretName: {{ .Values.hello.tlsSecretName }}
+
+---
+# 5. Hello Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello
+  namespace: {{ $ns }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ .Values.hello.name }}
+  ports:
+    - name: https
+      port: {{ .Values.hello.servicePort }}
+      targetPort: https
+      protocol: TCP
+
+---
+# 6. Reverse Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.reverse.name }}
+  namespace: {{ $ns }}
+spec:
+  replicas: {{ .Values.reverse.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Values.reverse.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.reverse.name }}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 20
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: reverse
+          image: {{ .Values.reverse.image }}
+          imagePullPolicy: {{ .Values.reverse.imagePullPolicy }}
+          ports:
+            - name: https
+              containerPort: {{ .Values.reverse.containerPort }}
+              protocol: TCP
+          env:
+            - name: UPSTREAM_URL
+              value: "https://hello.{{ $ns }}.svc.cluster.local"
+            - name: CA_FILE
+              value: "/trust/ca.crt"
+          resources:
+            {{- toYaml .Values.reverse.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: reverse-tls
+              mountPath: /tls
+              readOnly: true
+            - name: ca-trust
+              mountPath: /trust
+              readOnly: true
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: https
+              scheme: HTTPS
+            periodSeconds: 5
+            failureThreshold: 12
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: https
+              scheme: HTTPS
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: https
+              scheme: HTTPS
+            periodSeconds: 10
+      volumes:
+        - name: reverse-tls
+          secret:
+            secretName: {{ .Values.reverse.tlsSecretName }}
+        - name: ca-trust
+          configMap:
+            name: microservices-ca-trust
+
+---
+# 7. Reverse Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: reverse
+  namespace: {{ $ns }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ .Values.reverse.name }}
+  ports:
+    - name: https
+      port: {{ .Values.reverse.servicePort }}
+      targetPort: https
+      protocol: TCP
+
+---
+# 8. Hello PodDisruptionBudget
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: hello-pdb
+  namespace: {{ $ns }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: {{ .Values.hello.name }}
+
+---
+# 9. Reverse PodDisruptionBudget
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: reverse-pdb
+  namespace: {{ $ns }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: {{ .Values.reverse.name }}
