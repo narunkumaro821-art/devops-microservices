@@ -237,16 +237,8 @@ Run Go tests:
 go test ./...
 ```
 
-## 13. Lab Limitations
 
-- The environment uses local Kind rather than a production cloud Kubernetes cluster.
-- NetworkPolicy resources exist, but enforcement depends on a policy-aware CNI.
-- Metrics Server uses a lab-only kubelet TLS workaround.
-- Loki uses temporary filesystem storage; logs are not persistent across pod recreation.
-- Email alert delivery requires SMTP configuration.
-- The local development CA is not intended for production use.
-
-## 14. Learning Outcomes
+## 13. Learning Outcomes
 
 This project demonstrates practical experience with:
 
