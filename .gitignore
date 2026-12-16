@@ -37,3 +37,15 @@ kubeconfig-*
 
 # Local certificates generated for testing
 root-ca.crt
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+
+# Local monitoring chart downloads
+monitoring-chart/
+monitoring-defaults.yaml
+alloy-rendered.yaml
